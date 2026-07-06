@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Как из попутного нефтяного газа выделяют этан</title>
+  <style>
+    :root {
+      --bg: #071629;
+      --panel: rgba(255, 255, 255, 0.08);
+      --panel-strong: rgba(255, 255, 255, 0.14);
+      --line: rgba(255, 255, 255, 0.18);
+      --text: #f3f8ff;
+      --muted: #abc1d9;
+      --methane: #5fb7ff;
+      --ethane: #ffd34f;
+      --propane: #7ee088;
+      --butane: #ff8c68;
+      --inactive: #526477;
+      --cold: #7fd9ff;
+      --warm: #ffb45c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(circle at 14% 8%, rgba(127, 217, 255, 0.18), transparent 28%),
+        radial-gradient(circle at 78% 18%, rgba(255, 211, 79, 0.12), transparent 26%),
+        linear-gradient(135deg, #061326 0%, #0a2340 50%, #071629 100%);
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: min(1440px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 20px 24px 18px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 22px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(26px, 3vw, 44px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(15px, 1.3vw, 20px);
+      line-height: 1.35;
+    }
+
+    .model-note {
+      max-width: 450px;
+      padding: 12px 14px;
+      border: 1px solid rgba(127, 217, 255, 0.32);
+      background: rgba(9, 37, 65, 0.72);
+      border-radius: 8px;
+      color: #d6ecff;
+      font-size: 14px;
+      line-height: 1.38;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .sim-panel,
+    .info-panel,
+    .chain {
+      border: 1px solid var(--line);
+      background: rgba(6, 20, 38, 0.72);
+      box-shadow: 0 18px 70px rgba(0, 0, 0, 0.25);
+      border-radius: 8px;
+    }
+
+    .sim-panel {
+      position: relative;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      overflow: hidden;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) auto auto;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .slider-wrap {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    label {
+      color: #dcecff;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+
+    .temp-value {
+      min-width: 86px;
+      color: var(--text);
+      font-size: 26px;
+      font-weight: 800;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cold);
+    }
+
+    button {
+      min-height: 42px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 0 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.17);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+
+    .start {
+      background: linear-gradient(135deg, rgba(255, 211, 79, 0.95), rgba(255, 140, 104, 0.92));
+      color: #152034;
+      border-color: transparent;
+    }
+
+    .scene {
+      position: relative;
+      min-height: 390px;
+      overflow: hidden;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .pipes,
+    .plant-layer,
+    .labels-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .pipe {
+      position: absolute;
+      height: 36px;
+      border: 2px solid rgba(183, 210, 238, 0.24);
+      background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
+      box-shadow: inset 0 0 18px rgba(127, 217, 255, 0.06);
+    }
+
+    .pipe.inlet {
+      left: 3%;
+      top: 48%;
+      width: 30%;
+      border-radius: 18px 0 0 18px;
+    }
+
+    .pipe.out {
+      left: 62%;
+      width: 32%;
+      border-radius: 0 18px 18px 0;
+      opacity: 0.62;
+      transition: opacity 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    .pipe.out::before {
+      content: "";
+      position: absolute;
+      left: -42px;
+      top: 14px;
+      width: 42px;
+      height: 2px;
+      background: rgba(183, 210, 238, 0.24);
+    }
+
+    .out.methane { top: 17%; }
+    .out.ethane { top: 37%; height: 44px; }
+    .out.propane { top: 58%; }
+    .out.butane { top: 77%; }
+
+    .pipe.active {
+      opacity: 1;
+      border-color: currentColor;
+      box-shadow: 0 0 18px currentColor, inset 0 0 18px rgba(255,255,255,0.14);
+    }
+
+    .pipe.methane { color: var(--methane); }
+    .pipe.ethane { color: var(--ethane); }
+    .pipe.propane { color: var(--propane); }
+    .pipe.butane { color: var(--butane); }
+
+    .plant {
+      position: absolute;
+      left: 34%;
+      top: 12%;
+      width: 25%;
+      height: 76%;
+      border: 2px solid rgba(209, 232, 255, 0.34);
+      border-radius: 8px;
+      background:
+        linear-gradient(180deg, rgba(255, 180, 92, 0.16), rgba(127, 217, 255, 0.14)),
+        rgba(6, 24, 43, 0.8);
+      overflow: hidden;
+      box-shadow: inset 0 0 40px rgba(127, 217, 255, 0.12), 0 20px 60px rgba(0,0,0,0.28);
+    }
+
+    .plant::before,
+    .plant::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      width: 100%;
+      border-top: 1px dashed rgba(255, 255, 255, 0.22);
+    }
+
+    .plant::before { top: 34%; }
+    .plant::after { top: 66%; }
+
+    .zone {
+      position: absolute;
+      left: 12px;
+      right: 54px;
+      color: #d6ecff;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .zone.top { top: 9%; }
+    .zone.mid { top: 43%; }
+    .zone.low { top: 77%; }
+
+    .thermometer {
+      position: absolute;
+      right: 18px;
+      top: 9%;
+      width: 20px;
+      height: 78%;
+      border: 2px solid rgba(255,255,255,0.36);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.09);
+      overflow: hidden;
+    }
+
+    .thermo-fill {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: 3px;
+      height: 100%;
+      border-radius: 10px;
+      background: linear-gradient(180deg, var(--warm), var(--cold));
+      transition: height 160ms ease;
+    }
+
+    .tag {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(5, 19, 35, 0.76);
+      color: #eaf5ff;
+      font-weight: 800;
+      font-size: 14px;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+
+    .tag.inlet-label {
+      left: 4%;
+      top: calc(48% - 48px);
+    }
+
+    .tag.plant-label {
+      left: 36%;
+      top: 4%;
+    }
+
+    .tag.out-label {
+      left: 78%;
+      transform: translateY(-50%);
+      opacity: 0.72;
+      transition: opacity 220ms ease, border-color 220ms ease, box-shadow 220ms ease, color 220ms ease;
+    }
+
+    .tag.out-label.active {
+      opacity: 1;
+      border-color: currentColor;
+      box-shadow: 0 0 18px rgba(255,255,255,0.08), 0 0 22px currentColor;
+    }
+
+    .tag.ethane-label {
+      font-size: 17px;
+      padding: 9px 13px;
+    }
+
+    .out-label.methane { top: calc(17% + 18px); color: var(--methane); }
+    .out-label.ethane { top: calc(37% + 22px); color: var(--ethane); }
+    .out-label.propane { top: calc(58% + 18px); color: var(--propane); }
+    .out-label.butane { top: calc(77% + 18px); color: var(--butane); }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 14px currentColor;
+      flex: 0 0 auto;
+    }
+
+    .ethane-callout {
+      position: absolute;
+      right: 3%;
+      top: 46%;
+      max-width: 260px;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 211, 79, 0.6);
+      border-radius: 8px;
+      background: rgba(255, 211, 79, 0.12);
+      color: #fff4c6;
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.28;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    .ethane-callout.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: max-content;
+    }
+
+    .info-panel {
+      padding: 18px;
+      display: grid;
+      align-content: start;
+      gap: 16px;
+    }
+
+    .info-panel h2 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .info-text {
+      margin: 0;
+      color: #d8e9fa;
+      font-size: 18px;
+      line-height: 1.45;
+    }
+
+    .boiling-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .boiling-row {
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      gap: 10px;
+      align-items: center;
+      color: #d9eaff;
+      font-size: 15px;
+    }
+
+    .bar {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: currentColor;
+      transition: width 220ms ease;
+    }
+
+    .boiling-row.active span {
+      width: 100%;
+    }
+
+    .boiling-row.methane { color: var(--methane); }
+    .boiling-row.ethane { color: var(--ethane); }
+    .boiling-row.propane { color: var(--propane); }
+    .boiling-row.butane { color: var(--butane); }
+
+    .chain {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 18px;
+      min-height: 66px;
+      color: #d7eaff;
+      font-size: clamp(17px, 2vw, 27px);
+      font-weight: 800;
+      overflow-x: auto;
+    }
+
+    .chain span {
+      padding: 5px 8px;
+      border-radius: 8px;
+      transition: color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+      white-space: nowrap;
+    }
+
+    .chain .arrow {
+      color: #7fa4c8;
+      padding: 0;
+    }
+
+    .chain.ethane-on span {
+      color: #fff7d4;
+    }
+
+    .chain.ethane-on .focus {
+      background: rgba(255, 211, 79, 0.16);
+      box-shadow: 0 0 18px rgba(255, 211, 79, 0.28);
+      color: #ffe27c;
+    }
+
+    @media (max-width: 1050px) {
+      .app {
+        padding: 16px;
+      }
+
+      header {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .model-note {
+        max-width: none;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .info-panel {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .boiling-list {
+        margin-top: 0;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .controls,
+      .slider-wrap,
+      .info-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .temp-value {
+        text-align: left;
+      }
+
+      .scene {
+        min-height: 520px;
+      }
+
+      .pipe.inlet {
+        left: 4%;
+        top: 21%;
+        width: 42%;
+      }
+
+      .plant {
+        left: 30%;
+        top: 31%;
+        width: 36%;
+        height: 42%;
+      }
+
+      .pipe.out {
+        left: 66%;
+        width: 30%;
+      }
+
+      .out.methane { top: 21%; }
+      .out.ethane { top: 38%; }
+      .out.propane { top: 58%; }
+      .out.butane { top: 77%; }
+
+      .tag.inlet-label {
+        left: 4%;
+        top: 12%;
+      }
+
+      .tag.plant-label {
+        left: 30%;
+        top: 27%;
+      }
+
+      .tag.out-label {
+        left: auto;
+        right: 4%;
+        font-size: 12px;
+        padding: 6px 8px;
+      }
+
+      .ethane-callout {
+        right: 4%;
+        top: 47%;
+        max-width: 190px;
+        font-size: 13px;
+      }
+
+      .zone {
+        font-size: 11px;
+        right: 42px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Как из попутного нефтяного газа выделяют этан</h1>
+        <p class="subtitle">ПНГ — это смесь газов. При охлаждении и разделении из неё можно получить отдельные компоненты.</p>
+      </div>
+      <div class="model-note">Это упрощённая учебная модель: в реальности газопереработка сложнее, но принцип разделения смеси по разным температурам кипения остаётся тем же.</div>
+    </header>
+
+    <main>
+      <section class="sim-panel" aria-label="Интерактивный симулятор разделения ПНГ">
+        <div class="controls">
+          <div class="slider-wrap">
+            <label for="temperature">Температура в установке</label>
+            <input id="temperature" type="range" min="-170" max="20" step="1" value="20" />
+            <div class="temp-value" id="tempValue">+20 °C</div>
+          </div>
+          <button class="start" id="startBtn" type="button">Запустить процесс</button>
+          <button id="resetBtn" type="button">Сбросить</button>
+        </div>
+
+        <div class="scene" id="scene">
+          <canvas id="moleculeCanvas" aria-hidden="true"></canvas>
+
+          <div class="pipes">
+            <div class="pipe inlet"></div>
+            <div class="pipe out methane" data-pipe="methane"></div>
+            <div class="pipe out ethane" data-pipe="ethane"></div>
+            <div class="pipe out propane" data-pipe="propane"></div>
+            <div class="pipe out butane" data-pipe="butane"></div>
+          </div>
+
+          <div class="plant-layer">
+            <div class="plant">
+              <div class="zone top">глубокое охлаждение</div>
+              <div class="zone mid">разделение смеси</div>
+              <div class="zone low">потоки компонентов</div>
+              <div class="thermometer">
+                <div class="thermo-fill" id="thermoFill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="labels-layer">
+            <div class="tag inlet-label">Попутный нефтяной газ</div>
+            <div class="tag plant-label">Газопереработка</div>
+            <div class="tag out-label methane" data-label="methane"><span class="dot"></span>Метан CH₄</div>
+            <div class="tag out-label ethane ethane-label" data-label="ethane"><span class="dot"></span>Этан C₂H₆</div>
+            <div class="tag out-label propane" data-label="propane"><span class="dot"></span>Пропан C₃H₈</div>
+            <div class="tag out-label butane" data-label="butane"><span class="dot"></span>Бутан C₄H₁₀</div>
+            <div class="ethane-callout" id="ethaneCallout">Этан — ценное сырьё для получения этилена</div>
+          </div>
+        </div>
+
+        <div class="legend">
+          <span class="legend-item" style="color: var(--methane)"><span class="dot"></span>CH₄ метан</span>
+          <span class="legend-item" style="color: var(--ethane)"><span class="dot"></span>C₂H₆ этан</span>
+          <span class="legend-item" style="color: var(--propane)"><span class="dot"></span>C₃H₈ пропан</span>
+          <span class="legend-item" style="color: var(--butane)"><span class="dot"></span>C₄H₁₀ бутан</span>
+        </div>
+      </section>
+
+      <aside class="info-panel" aria-live="polite">
+        <div>
+          <h2>Что происходит?</h2>
+          <p class="info-text" id="infoText">Попутный нефтяной газ — это смесь лёгких углеводородов. В одном потоке находятся метан, этан, пропан и бутан.</p>
+        </div>
+        <div class="boiling-list" aria-label="Учебные точки выделения компонентов">
+          <div class="boiling-row butane" data-row="butane"><strong>C₄H₁₀</strong><div class="bar"><span></span></div></div>
+          <div class="boiling-row propane" data-row="propane"><strong>C₃H₈</strong><div class="bar"><span></span></div></div>
+          <div class="boiling-row ethane" data-row="ethane"><strong>C₂H₆</strong><div class="bar"><span></span></div></div>
+          <div class="boiling-row methane" data-row="methane"><strong>CH₄</strong><div class="bar"><span></span></div></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="chain" id="chain" aria-label="Итоговая цепочка">
+      <span>ПНГ</span><span class="arrow">→</span><span class="focus">этан</span><span class="arrow">→</span><span class="focus">этилен</span><span class="arrow">→</span><span class="focus">полиэтилен</span><span class="arrow">→</span><span>изделия</span>
+    </footer>
+  </div>
+
+  <script>
+    const tempSlider = document.getElementById('temperature');
+    const tempValue = document.getElementById('tempValue');
+    const infoText = document.getElementById('infoText');
+    const thermoFill = document.getElementById('thermoFill');
+    const ethaneCallout = document.getElementById('ethaneCallout');
+    const chain = document.getElementById('chain');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const canvas = document.getElementById('moleculeCanvas');
+    const scene = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    const components = {
+      methane: { label: 'CH₄', color: '#5fb7ff', threshold: -162, outletY: 0.17 },
+      ethane: { label: 'C₂H₆', color: '#ffd34f', threshold: -89, outletY: 0.37 },
+      propane: { label: 'C₃H₈', color: '#7ee088', threshold: -42, outletY: 0.58 },
+      butane: { label: 'C₄H₁₀', color: '#ff8c68', threshold: -1, outletY: 0.77 }
+    };
+
+    const moleculeTypes = ['methane', 'ethane', 'propane', 'butane'];
+    const molecules = [];
+    let width = 0;
+    let height = 0;
+    let currentTemp = 20;
+    let animationId = null;
+    let processTimer = null;
+
+    function formatTemp(value) {
+      return `${value > 0 ? '+' : ''}${Math.round(value)} °C`;
+    }
+
+    function isSeparated(type) {
+      return currentTemp <= components[type].threshold;
+    }
+
+    function createMolecules() {
+      molecules.length = 0;
+      for (let i = 0; i < 52; i += 1) {
+        const type = moleculeTypes[i % moleculeTypes.length];
+        molecules.push({
+          type,
+          phase: Math.random(),
+          lane: Math.random(),
+          speed: 0.0014 + Math.random() * 0.0012,
+          wobble: Math.random() * Math.PI * 2,
+          radius: type === 'ethane' ? 17 : 15
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = scene.getBoundingClientRect();
+      width = Math.max(320, rect.width);
+      height = Math.max(320, rect.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function getRoutePoint(molecule) {
+      const plantLeft = width * 0.34;
+      const plantRight = width * 0.59;
+      const inletY = height * (width < 760 ? 0.21 : 0.48);
+      const mixedY = inletY + (molecule.lane - 0.5) * 52;
+      const outletY = height * components[molecule.type].outletY + (molecule.lane - 0.5) * 22;
+      const p = molecule.phase;
+
+      if (!isSeparated(molecule.type)) {
+        const x = -55 + p * (plantRight + 44);
+        const y = mixedY + Math.sin(p * Math.PI * 4 + molecule.wobble) * 11;
+        return { x, y, alpha: x > plantRight ? Math.max(0, 1 - (x - plantRight) / 44) : 1 };
+      }
+
+      if (p < 0.58) {
+        const t = p / 0.58;
+        const x = -55 + t * (plantLeft + 28);
+        const y = mixedY + Math.sin(t * Math.PI * 3 + molecule.wobble) * 10;
+        return { x, y, alpha: 1 };
+      }
+
+      const t = (p - 0.58) / 0.42;
+      const x = plantLeft + 28 + t * (width + 70 - plantLeft);
+      const y = mixedY + (outletY - mixedY) * smoothStep(t) + Math.sin(t * Math.PI * 5 + molecule.wobble) * 8;
+      return { x, y, alpha: 1 };
+    }
+
+    function smoothStep(t) {
+      return t * t * (3 - 2 * t);
+    }
+
+    function drawMolecule(molecule, point) {
+      if (point.alpha <= 0.02) return;
+
+      const component = components[molecule.type];
+      ctx.save();
+      ctx.globalAlpha = point.alpha;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, molecule.radius, 0, Math.PI * 2);
+      ctx.fillStyle = component.color;
+      ctx.shadowColor = component.color;
+      ctx.shadowBlur = molecule.type === 'ethane' ? 20 : 13;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.stroke();
+
+      ctx.fillStyle = molecule.type === 'ethane' ? '#1d2430' : '#061629';
+      ctx.font = molecule.type === 'butane' ? '700 10px Arial' : '800 11px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(component.label, point.x, point.y + 0.5);
+      ctx.restore();
+    }
+
+    function drawFlowHints() {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(127, 217, 255, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 12]);
+      ctx.beginPath();
+      ctx.moveTo(width * 0.03, height * (width < 760 ? 0.21 : 0.48));
+      ctx.lineTo(width * 0.58, height * (width < 760 ? 0.21 : 0.48));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+      drawFlowHints();
+
+      molecules.forEach((molecule) => {
+        molecule.phase = (molecule.phase + molecule.speed) % 1;
+        drawMolecule(molecule, getRoutePoint(molecule));
+      });
+
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function updateInfo() {
+      const temp = currentTemp;
+      let text = 'Попутный нефтяной газ — это смесь лёгких углеводородов. В одном потоке находятся метан, этан, пропан и бутан.';
+
+      if (temp <= -162) {
+        text = 'Метан отделяется при ещё более низкой температуре. В промышленности разделение газов устроено сложнее, но принцип остаётся тем же: смесь можно разделить на компоненты.';
+      } else if (temp <= -89) {
+        text = 'Теперь выделяется этан. Именно этан можно использовать как сырьё для получения этилена, а из этилена получают полиэтилен.';
+      } else if (temp <= -42) {
+        text = 'При дальнейшем охлаждении отделяется пропан. Это показывает важный принцип: вещества в смеси можно разделять, если у них разные температуры кипения.';
+      } else if (temp <= -1) {
+        text = 'При охлаждении компоненты смеси начинают отделяться. Первым выделяется бутан — его температура кипения выше, чем у остальных компонентов.';
+      }
+
+      infoText.textContent = text;
+    }
+
+    function updateState(value) {
+      currentTemp = Number(value);
+      tempSlider.value = currentTemp;
+      tempValue.textContent = formatTemp(currentTemp);
+
+      const warmRatio = (currentTemp + 170) / 190;
+      thermoFill.style.height = `${Math.max(4, warmRatio * 100)}%`;
+
+      moleculeTypes.forEach((type) => {
+        const active = isSeparated(type);
+        document.querySelector(`[data-pipe="${type}"]`).classList.toggle('active', active);
+        document.querySelector(`[data-label="${type}"]`).classList.toggle('active', active);
+        document.querySelector(`[data-row="${type}"]`).classList.toggle('active', active);
+      });
+
+      const ethaneOn = isSeparated('ethane');
+      ethaneCallout.classList.toggle('show', ethaneOn);
+      chain.classList.toggle('ethane-on', ethaneOn);
+      updateInfo();
+    }
+
+    function startProcess() {
+      clearInterval(processTimer);
+      startBtn.textContent = 'Процесс идёт...';
+      processTimer = setInterval(() => {
+        if (currentTemp <= -170) {
+          clearInterval(processTimer);
+          startBtn.textContent = 'Запустить процесс';
+          return;
+        }
+        updateState(currentTemp - 1);
+      }, 55);
+    }
+
+    function resetProcess() {
+      clearInterval(processTimer);
+      startBtn.textContent = 'Запустить процесс';
+      updateState(20);
+      createMolecules();
+    }
+
+    tempSlider.addEventListener('input', (event) => {
+      clearInterval(processTimer);
+      startBtn.textContent = 'Запустить процесс';
+      updateState(event.target.value);
+    });
+
+    startBtn.addEventListener('click', startProcess);
+    resetBtn.addEventListener('click', resetProcess);
+    window.addEventListener('resize', resizeCanvas);
+
+    resizeCanvas();
+    createMolecules();
+    updateState(20);
+    animate();
+
+    window.addEventListener('beforeunload', () => {
+      cancelAnimationFrame(animationId);
+      clearInterval(processTimer);
+    });
+  </script>
+</body>
+</html>
